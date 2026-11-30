@@ -2203,11 +2203,11 @@ padding: 0;
 }
 
 /* 滚动区视觉收尾：
-   1) 滚动条加淡淡的轨道底色，浅色面板上也能一眼看出「这里可以滚」；
-   2) 上下加极轻的内阴影，内容被边界裁切时不会像硬生生切断 */
+   滚动条给淡淡的轨道底色，浅色面板上也能看出「这里可以滚」。
+   注意：这里**不要**加 inset 内阴影——滚动区背景是透明的（直接透出背景图），
+   上下两条内阴影会在图上显出两道横向灰线，看起来像多出来两条分割线。 */
 .lobby-scroll{
-    box-shadow: inset 0 12px 10px -10px rgba(120, 90, 50, .18),
-                inset 0 -14px 12px -12px rgba(120, 90, 50, .26);
+    box-shadow: none;
 }
 .lobby-scroll::-webkit-scrollbar-track{
     background: rgba(120, 90, 50, .07);
@@ -2254,7 +2254,7 @@ padding: 0;
    大厅房间卡片视觉重做（覆盖此前所有 .room 规则）
    ------------------------------------------------------------
    结构变化：
-     · 顶部 4px 状态色条 + 左上房间号 + 右上公开/私人徽章（绝对定位，不占主内容）
+     · 整周 2px 状态描边（等待=绿 / 准备中=蓝 / 对局=橙 / 结束=灰）+ 左上房间号 + 右上公开/私人徽章（绝对定位，不占主内容）
      · 状态胶囊（等待加入 / 准备中 / 游戏中 / 对局结束），不同状态不同配色
      · 双圆形头像居中 + 中间 VS 分隔；空位用虚线头像 + 「空位」文字
      · 底部主按钮随状态切换：加入房间 / 输入密码加入 / 观战 / 我的房间 / 已满员
@@ -2273,39 +2273,25 @@ padding: 0;
     /* 上内边距 = 房间号那一行的留白：房间号绝对定位在 9px、高 16px（到 25px），
        状态胶囊从 32px 开始，两者之间留 7px，避免胶囊「顶」在房间号下面 */
     padding: 32px 12px 12px;
-    border: 1px solid #ecd9b8;
+    /* 状态色改画在整周描边上（下方 outline），本职的米色细边让位，
+       避免「外圈一色 + 内圈米色」出现双层边 */
+    border: 1px solid transparent;
     border-radius: 18px;
     background: linear-gradient(180deg, #fffdf9 0%, #fdf4e6 100%);
     box-shadow: 0 1px 2px rgba(120, 86, 40, .08),
                 0 10px 20px -10px rgba(120, 86, 40, .34);
     overflow: hidden;
-    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    /* 整周状态描边：等待=绿、准备中=蓝、对局=橙、结束=灰。
+       用 outline 而不是 border：不占布局、跟着 border-radius 走，
+       offset -2px 让这 2px 正好压住卡片外沿，卡片尺寸保持不变。
+       不做 hover 位移/放大：大厅是密集网格，卡片一动会连带周边视觉抖动 */
+    outline: 2px solid #7bd07f;
+    outline-offset: -2px;
 }
-.lobby-scroll .room:hover{
-    transform: translateY(-3px);
-    border-color: #e2c795;
-    box-shadow: 0 2px 4px rgba(120, 86, 40, .08),
-                0 16px 28px -14px rgba(120, 86, 40, .38);
-}
-/* 顶部状态色条：等待=绿、准备中=蓝、对局=橙、结束=灰 */
-.lobby-scroll .room::before{
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, #7bd07f, #3aa33f);
-}
-.lobby-scroll .room.state-room::before{
-    background: linear-gradient(90deg, #86c8f5, #3f9ce0);
-}
-.lobby-scroll .room.state-playing::before{
-    background: linear-gradient(90deg, #ffc46b, #ee8b21);
-}
-.lobby-scroll .room.state-over::before{
-    background: linear-gradient(90deg, #d5cdc0, #b0a696);
-}
+.lobby-scroll .room.state-waiting{ outline-color: #7bd07f; }
+.lobby-scroll .room.state-room{ outline-color: #86c8f5; }
+.lobby-scroll .room.state-playing{ outline-color: #ffc46b; }
+.lobby-scroll .room.state-over{ outline-color: #d5cdc0; }
 
 /* ---------- 左上：房间号 ---------- */
 .lobby-scroll .room .room-no{
