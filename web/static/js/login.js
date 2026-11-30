@@ -597,20 +597,72 @@ function fcSubmitFail(panelId, err){
         var choice = fcLoadRememberChoice();
         return choice === null ? false : choice;
     }
+    //账号记录里记住的密码明文；没勾选记住密码或记录里没有密码时为空串
+    function fcRememberedPassword(user){
+        if(!user || !user.remember || !user.password){ return ''; }
+        return fcUnmask(user.password);
+    }
     //把「账号 / 密码 / 记住密码」摆成上次登录成功时的样子。
-    //页面加载时调用一次；从往返缓存恢复（点浏览器后退回来）时再调用一次，让恢复后的页面自洽。
-    function fcRestoreLastUser(){
+    //三者都来自同一条账号记录，避免出现「勾着记住密码、密码框却是空的」这种自相矛盾的画面。
+    //force=true 时无视输入框里的现值强制覆盖：从往返缓存恢复的页面带着浏览器还原的字段值，
+    //那份值可能已被浏览器的密码管理器清掉，只有本地记录才是准的。
+    function fcRestoreLastUser(force){
         var list = fcLoadUsers();
         if(!list.length){ return; }
         var last = list[0];
-        if(loginIdInput && !loginIdInput.value){ loginIdInput.value = last.login; }
+        if(loginIdInput && (force || !loginIdInput.value)){ loginIdInput.value = last.login; }
         if(rememberInput){ rememberInput.checked = fcRememberStateOf(last); }
-        var remembered = !!(last.remember && last.password);
-        if(remembered && loginPasswordInput && !loginPasswordInput.value){
-            loginPasswordInput.value = fcUnmask(last.password);
+        if(loginPasswordInput && (force || !loginPasswordInput.value)){
+            loginPasswordInput.value = fcRememberedPassword(last);
         }
     }
-    fcRestoreLastUser();
+    fcRestoreLastUser(false);
+
+    /* ===== 密码框的「守卫回填」 =====
+       只在框确实为空时补回记住的密码。
+       移动端浏览器（尤其 Chrome 的密码管理器）会把「离开页面时记下的表单状态」在 pageshow 之后
+       再还原/清空一次——我们早在 pageshow 里就把密码填好了，随后却被这一步抹掉，
+       于是看到的就是「勾选态还在、密码没了」。这里在页面显示后分几个时间点补查，
+       一旦用户自己动了键盘/粘贴就立刻退场，绝不覆盖用户输入。 */
+    var fcPwdGuardTimers = [];
+    function fcStopPwdGuard(){
+        for(var i = 0; i < fcPwdGuardTimers.length; i++){ clearTimeout(fcPwdGuardTimers[i]); }
+        fcPwdGuardTimers = [];
+    }
+    function fcGuardPassword(){
+        if(!loginPasswordInput){ return; }
+        var list = fcLoadUsers();
+        if(!list.length){ return; }
+        var last = list[0];
+        var want = fcRememberedPassword(last);
+        if(!want || loginPasswordInput.value !== ''){ return; }
+        loginPasswordInput.value = want;
+        if(rememberInput){ rememberInput.checked = true; }
+        if(loginIdInput && !loginIdInput.value){ loginIdInput.value = last.login; }
+    }
+    function fcStartPwdGuard(){
+        fcStopPwdGuard();
+        //时间点覆盖「立刻」「浏览器还原表单状态之后」「密码管理器稍晚才动」三档，
+        //最后一档之后还没被清空，就说明字段是稳的，不必再查
+        [0, 150, 500, 1200, 2500].forEach(function(ms){
+            fcPwdGuardTimers.push(setTimeout(fcGuardPassword, ms));
+        });
+    }
+    if(loginPasswordInput){
+        ['keydown', 'paste', 'cut', 'input'].forEach(function(type){
+            loginPasswordInput.addEventListener(type, fcStopPwdGuard);
+        });
+    }
+
+    //页面刚加载、还没进过等待态时先把两颗按钮的初始文案记下来：
+    //复位时若拿着「登录中…」的按钮，只有靠它才能还原成「登录 / 注册」
+    ['loginBtn', 'registerBtn'].forEach(function(id){
+        var btn = document.getElementById(id);
+        var label = btn ? btn.querySelector('.fc-btn-text') : null;
+        if(btn && label && !btn.getAttribute('data-idle-text')){
+            btn.setAttribute('data-idle-text', label.textContent);
+        }
+    });
 
     /* ===== 浏览器「后退」回到本页时的状态复位 =====
        登录成功后用 location.href 跳走，登录页会进往返缓存（bfcache）。点「后退」回来时，
@@ -629,9 +681,27 @@ function fcSubmitFail(panelId, err){
         toLoginPage();
         clearFieldError('loginId');
         clearFieldError('loginPassword');
-        fcRestoreLastUser();
+        fcResetPasswordEye();
+        //强制按本地记录重填：缓存里的字段值可能是浏览器给的旧值或被清空的空值
+        fcRestoreLastUser(true);
+        fcStartPwdGuard();
+    }
+    /* 「显示密码」只是前端的 type 开关，跳转前若停在明文态，回到本页应恢复成密文。
+       缓存恢复会把 type=text 和斜杠眼睛图标一起带回来，不清掉就等于把密码一直亮着 */
+    function fcResetPasswordEye(){
+        var eye = document.querySelector('.password-input .password-eye');
+        var icon = eye ? eye.querySelector('i') : null;
+        if(loginPasswordInput && loginPasswordInput.type !== 'password'){ loginPasswordInput.type = 'password'; }
+        if(icon){ icon.className = 'eye icon'; }
+        if(eye){ eye.setAttribute('title', '显示密码'); }
     }
     window.addEventListener('pageshow', function(e){
-        if(!e.persisted){ return; }
-        fcResetPageToIdle();
+        if(e.persisted){
+            fcResetPageToIdle();
+            return;
+        }
+        //不是从缓存恢复（整页重载/首次进入）时也补一次守卫：
+        //移动端的密码管理器有可能在 DOMContentLoaded 之后才动这个密码框
+        fcRestoreLastUser(false);
+        fcStartPwdGuard();
     });
