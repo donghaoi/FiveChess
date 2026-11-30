@@ -45,8 +45,17 @@ function fcSetSubmitting(btnId, waitId, busy, busyText){
         clearTimeout(timers.cold);
         delete fcWaitTimers[waitId];
     }
+    //首次进入等待态时记住初始文案：5 秒、10 秒会把提示文字换掉两次，
+    //恢复空闲态时必须还原，否则下一次慢请求一开始就直接显示上一轮的长等待文案
+    if(busy && wait && textEl && wait.getAttribute('data-idle-tip') === null){
+        wait.setAttribute('data-idle-tip', textEl.textContent);
+    }
     if(!busy){
-        if(wait){ wait.classList.remove('show', 'is-cold'); }
+        if(wait){
+            wait.classList.remove('show', 'is-cold');
+            var idleTip = wait.getAttribute('data-idle-tip');
+            if(idleTip !== null && textEl){ textEl.textContent = idleTip; }
+        }
         return;
     }
     fcWaitTimers[waitId] = {
@@ -280,6 +289,10 @@ function fcSubmitFail(panelId, err){
             return;
         }
         loginSubmitting = true;
+        //「记住密码」的勾选态在点击登录的这一刻定格。按钮进入等待态后复选框仍然可点，
+        //如果等响应回来再读，请求在途时的一次误触就会把最终保存的结果改成相反的值，
+        //用户下次回到登录页看到的状态也就会和他点登录时看到的不一致
+        var rememberWanted = !!(rememberInput && rememberInput.checked);
         fcSetSubmitting('loginBtn', 'wait-login', true, '登录中…');
         axios.post(url+'/loginPost',{
             login:loginId,
@@ -289,8 +302,9 @@ function fcSubmitFail(panelId, err){
                 //登录成功不弹提示，直接进入对局页
                 localStorage.setItem('user',JSON.stringify(response.data.content));
                 //记住用户名；勾选「记住密码」时才一并保存密码
-                fcRememberUser(loginId, (response.data.content && response.data.content.name) || '', password,
-                        !!(rememberInput && rememberInput.checked));
+                fcRememberUser(loginId, (response.data.content && response.data.content.name) || '', password, rememberWanted);
+                //另存一份「最近一次登录成功时的勾选态」，供账号记录缺少该字段（旧数据）时兜底
+                fcStoreRememberChoice(rememberWanted);
                 //标记本次是刚刚登录，进入对局页时才提示「欢迎登录」（刷新不会提示）
                 try{ sessionStorage.setItem('fcJustLoggedIn','1'); }catch(e){}
                 window.location.href='index.html';
@@ -562,15 +576,62 @@ function fcSubmitFail(panelId, err){
         if(e.key === 'Escape' || e.keyCode === 27){ fcCloseMenu(); }
     });
 
-    //打开登录页时自动带出上次使用的账号；该账号勾选过记住密码才自动填密码
-    (function fcRestoreLastUser(){
+    /* ===== 「记住密码」的勾选态 =====
+       规则：登录页上看到的勾选态 = 上一次登录成功那一刻的勾选态。
+       它以账号记录里的 remember 为准；旧版本写下的记录没有这个字段，
+       这时用全局的 fcRememberLast 兜底，避免升级后老用户发现勾选被重置。 */
+    var FC_REMEMBER_KEY = 'fcRememberLast';
+    function fcStoreRememberChoice(remember){
+        try{ localStorage.setItem(FC_REMEMBER_KEY, remember ? '1' : '0'); }catch(e){}
+    }
+    function fcLoadRememberChoice(){
+        try{
+            var value = localStorage.getItem(FC_REMEMBER_KEY);
+            if(value === '1'){ return true; }
+            if(value === '0'){ return false; }
+        }catch(e){}
+        return null;
+    }
+    function fcRememberStateOf(user){
+        if(user && typeof user.remember === 'boolean'){ return user.remember; }
+        var choice = fcLoadRememberChoice();
+        return choice === null ? false : choice;
+    }
+    //把「账号 / 密码 / 记住密码」摆成上次登录成功时的样子。
+    //页面加载时调用一次；从往返缓存恢复（点浏览器后退回来）时再调用一次，让恢复后的页面自洽。
+    function fcRestoreLastUser(){
         var list = fcLoadUsers();
         if(!list.length){ return; }
         var last = list[0];
         if(loginIdInput && !loginIdInput.value){ loginIdInput.value = last.login; }
+        if(rememberInput){ rememberInput.checked = fcRememberStateOf(last); }
         var remembered = !!(last.remember && last.password);
-        if(rememberInput){ rememberInput.checked = !!last.remember; }
         if(remembered && loginPasswordInput && !loginPasswordInput.value){
             loginPasswordInput.value = fcUnmask(last.password);
         }
-    })();
+    }
+    fcRestoreLastUser();
+
+    /* ===== 浏览器「后退」回到本页时的状态复位 =====
+       登录成功后用 location.href 跳走，登录页会进往返缓存（bfcache）。点「后退」回来时，
+       浏览器把页面原样恢复——包括那颗已禁用、文案停在「登录中…」的按钮和正在转的圈。
+       可那次请求的回调早就返回了（成功分支故意不恢复按钮，避免跳转前闪一下），
+       不会再有任何代码把按钮交还给用户，页面就永远钉在「登录中…」直到超时/刷新。
+       所以从缓存恢复时把整页复位成初始空闲态：按钮还给用户、等待提示收起、面板回登录页，
+       并按「上次登录成功时的选择」重新摆正「记住密码」的勾选态。 */
+    function fcResetPageToIdle(){
+        loginSubmitting = false;
+        registerSubmitting = false;
+        fcSetSubmitting('loginBtn', 'wait-login', false);
+        fcSetSubmitting('registerBtn', 'wait-register', false);
+        panelTip('loginPanel', '');
+        panelTip('registerPanel', '');
+        toLoginPage();
+        clearFieldError('loginId');
+        clearFieldError('loginPassword');
+        fcRestoreLastUser();
+    }
+    window.addEventListener('pageshow', function(e){
+        if(!e.persisted){ return; }
+        fcResetPageToIdle();
+    });
