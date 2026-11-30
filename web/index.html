@@ -11,7 +11,7 @@
 	<!-- 首屏背景提前下载：Vue 挂载后立刻就是成品画面，不会先黑一下再弹出背景图 -->
 	<link rel="preload" as="image" href="./static/image/bg-2.webp">
 	<link rel="preload" as="image" href="./static/image/default-avatar.svg">
-	<link rel="stylesheet" href="./static/css/index.css?v=20261128c">
+	<link rel="stylesheet" href="./static/css/index.css?v=20261130h">
 	<link rel="stylesheet" href="./static/css/semantic.min.css?v=20261118a">
 	<link rel="stylesheet" href="./static/css/jquery-confirm.css?v=20261123a">
 	<link rel="stylesheet" href="./static/css/bootstrap.min.css?v=20261123a">
@@ -406,44 +406,77 @@
 			</div>
 			<!--			棋盘-->
 			<div class="middle">
-<div v-show="lobbyReady" class="lobby">
+<div v-show="lobbyReady" class="lobby" :class="{'is-empty': !roomsFiltered.length && !roomSearch}">
 <h4 class="tip lobby-title">大厅</h4>
-					<!-- 搜索房间：按房间号匹配（数字模糊匹配，包含即命中） -->
-					<div class="room-search">
-						<i class="search icon"></i>
-						<input type="text" v-model="roomSearch" class="room-search-input" placeholder="搜索房间号（如 000001）">
-						<i class="times circle icon room-search-clear" v-show="roomSearch" @click="roomSearch=''" title="清空搜索"></i>
+					<!-- 搜索 + 创建：固定在房间列表上方，不随列表一起滚动 -->
+					<div class="lobby-toolbar">
+						<!-- 搜索房间：按房间号匹配（数字模糊匹配，包含即命中） -->
+						<div class="room-search">
+							<i class="search icon"></i>
+							<input type="text" v-model="roomSearch" class="room-search-input" placeholder="搜索房间号（如 000001）">
+							<i class="times circle icon room-search-clear" v-show="roomSearch" @click="roomSearch=''" title="清空搜索"></i>
+						</div>
+						<!-- 创建房间：原「创建房间」卡片改为按钮，房间号仍由服务端自动分配 -->
+						<button type="button" class="lobby-create-btn" @click="createRoom()" title="创建一个新房间（房间号由系统自动分配）">
+							<i class="plus icon"></i><span>创建房间</span>
+						</button>
 					</div>
 					<div class="room-no-match" v-if="roomSearch && roomsFiltered.length === 0">没有找到该房间号</div>
+					<!-- 房间列表独立滚动区：房间变多时只在这里滚动，页面与左右两栏保持不动 -->
+					<div class="lobby-scroll">
 					<div class="room-container">
-						<div class="room" :class="'state-' + (room.state || 'waiting')" v-for="(room,index) in roomsFiltered">
-							<div class="room-no" :title="'房间号：' + (room.roomNo || '')">房间号：{{room.roomNo || '------'}}</div>
-						<div class="room-spectate-wrap" v-if="room.state=='playing' && String(room.playerId1)!==String(user.id) && String(room.playerId2)!==String(user.id)"><button class="mini-btn spectate" @click="spectateFromCard(room)">观战</button></div>
-						<!-- 管理员：可查看任意房间（含私人房间）画面与聊天记录，也可直接解散该房间 -->
-						<div class="room-admin-wrap" v-if="isAdmin"><button class="mini-btn admin-view" @click="adminViewRoom(room)">巡查房间</button><button class="mini-btn admin-ban" @click="adminDismissRoom(room)">解散房间</button></div>
-						<div class="room-spectators" v-if="room.state=='playing'">观战 {{room.spectatorCount||0}} 人</div>
-<div class="room-visibility" v-if="room.state=='waiting' || room.state=='room'" :class="room.open===false?'private':'public'" :title="room.open===false?'私人房间：需要密码加入':'公开房间：任何人可加入'"><i :class="room.open===false?'lock icon':'globe icon'"></i>{{room.open===false?'私人房间':'公开房间'}}</div>
-							<h4 class="tip">{{room.state=='waiting'?'等待加入···':(room.state=='over'?'对局结束':(room.state=='room'?'房间中':'游戏中'))}}</h4>
+						<div class="room" :class="'state-' + (room.state || 'waiting')" v-for="(room,index) in roomsFiltered" :key="room.id || room.roomNo">
+							<!-- 顶部：房间号（左）+ 公开/私人标识（右），绝对定位，不占主内容高度 -->
+							<div class="room-no" :title="'房间号：' + (room.roomNo || '')"><span class="room-no-label">房间号:</span><span class="room-no-value">{{room.roomNo || '------'}}</span></div>
+							<div class="room-visibility" v-if="room.state=='waiting' || room.state=='room'" :class="room.open===false?'private':'public'" :title="room.open===false?'私人房间：需要密码加入':'公开房间：任何人可加入'"><i :class="room.open===false?'lock icon':'globe icon'"></i>{{room.open===false?'私人':'公开'}}</div>
+
+							<!-- 状态胶囊：等待加入 / 准备中 / 游戏中 / 对局结束 -->
+							<h4 class="tip">{{room.state=='waiting'?'等待加入':(room.state=='over'?'对局结束':(room.state=='room'?'准备中':'游戏中'))}}</h4>
+
+							<!-- 双座位：左为房主、右为加入者；空位显示虚线头像，点击仍可直接加入 -->
 							<div class="room-avatar">
 								<div class="room-left">
 									<img class="player-avatar" :src="roomAvatarSrc(room, 1)" @error="onRoomAvatarError(room, 1)">
 									<p class="player-name">{{room.playerName1}}</p>
 								</div>
-								<div class="room-right">
-									<img class="player-avatar" @click="joinRoom(room)" :src="roomAvatarSrc(room, 2)" @error="onRoomAvatarError(room, 2)">
-									<p v-show="room.playerId2!='-1'" class="player-name">{{room.playerName2}}</p>
+								<div class="room-vs" aria-hidden="true">VS</div>
+								<div class="room-right" :class="{empty: String(room.playerId2)==='-1'}">
+									<img class="player-avatar" :class="{vacant: String(room.playerId2)==='-1'}" @click="joinRoom(room)" :src="roomAvatarSrc(room, 2)" @error="onRoomAvatarError(room, 2)">
+									<p v-show="String(room.playerId2)!=='-1'" class="player-name">{{room.playerName2}}</p>
+									<p v-if="String(room.playerId2)==='-1'" class="player-name seat-vacant">空位</p>
+								</div>
+							</div>
+
+							<!-- 底部操作区：主按钮随房间状态切换 -->
+							<div class="room-card-foot">
+								<!-- 有空位且未开局：可加入（私人房间按钮上带锁，点击后弹密码框） -->
+								<template v-if="String(room.playerId2)==='-1' && room.state!=='playing' && room.state!=='over'">
+									<button v-if="String(room.playerId1)!==String(user.id)" type="button" class="room-join-btn" :class="{'is-private': room.open===false}" @click="joinRoom(room)" :title="room.open===false?'私人房间，需要输入密码':'直接加入该房间'">
+										<i :class="room.open===false?'lock icon':'sign-in icon'"></i><span>{{room.open===false?'输入密码加入':'加入房间'}}</span>
+									</button>
+									<button v-else type="button" class="room-join-btn is-mine" disabled>我的房间 · 等待对手</button>
+								</template>
+								<!-- 对局中：非参战者给观战入口，参战者显示进行中 -->
+								<template v-else-if="room.state=='playing'">
+									<button v-if="String(room.playerId1)!==String(user.id) && String(room.playerId2)!==String(user.id)" type="button" class="room-join-btn is-spectate" @click="spectateFromCard(room)">
+										<i class="eye icon"></i><span>观战</span>
+									</button>
+									<button v-else type="button" class="room-join-btn is-mine" disabled>对局进行中</button>
+									<div class="room-spectators"><i class="eye icon"></i>{{room.spectatorCount||0}} 人观战</div>
+								</template>
+								<!-- 满员 / 已结束：不可加入，给出明确状态 -->
+								<button v-else type="button" class="room-join-btn is-mine" disabled>{{room.state=='over' ? '本局已结束' : (room.state=='room' ? '等待开始' : '房间已满员')}}</button>
+
+								<!-- 管理员：巡查任意房间（含私人房）/ 解散房间 -->
+								<div class="room-admin-wrap" v-if="isAdmin">
+									<button class="mini-btn admin-view" @click="adminViewRoom(room)">巡查</button>
+									<button class="mini-btn admin-ban" @click="adminDismissRoom(room)">解散</button>
 								</div>
 							</div>
 						</div>
-<div class="room create-room" v-if="!roomSearch">
-							<h4 class="tip">创建房间</h4>
-							<!-- 房间号由服务端自动分配，点击下方加号头像即可创建 -->
-							<div class="room-avatar">
-								<img @click="createRoom()" alt="创建" style="margin: auto" class="add-avatar" :src="addImage">
-							</div>
-						</div>
-
-
+					</div>
+					<!-- 空态：没有房间时给出下一步动作，避免只剩一个空面板 -->
+					<div class="lobby-empty" v-if="!roomSearch && !roomsFiltered.length">还没有房间，点上方「创建房间」开一局</div>
 					</div>
 				</div>
 <div v-show="roomReady || spectateMode || adminViewOpen" class="board">

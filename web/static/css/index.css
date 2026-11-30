@@ -1656,23 +1656,8 @@ padding: 0;
 .room .room-admin-wrap{
     margin: 0;
 }
-/* 创建房间卡片：内容整体垂直居中，与上方标题、加号之间留出舒展间距 */
-.room.create-room{
-    justify-content: center;
-    gap: 14px;
-    padding: 18px 12px;
-}
-.room.create-room .tip{
-    margin-bottom: 2px;
-}
-.room.create-room .room-avatar{
-    margin: 0 auto;
-    min-height: 76px;
-}
-.room.create-room .add-avatar{
-    width: 64px;
-    height: 64px;
-}
+/* 创建房间已改为大厅工具条上的按钮（见文件末尾 .lobby-create-btn），
+   原来的「创建房间」卡片样式与 .add-avatar 一并移除 */
 
 /* ===== 等待加入卡片：标题与头像整块在卡片内垂直居中，公开/私人标签仍贴底 ===== */
 /* 房间号保留在卡片顶部；「等待加入···」上方与底部标签上方均分剩余空间，实现红框区域居中 */
@@ -2011,4 +1996,699 @@ padding: 0;
         font-size: 10px;
         letter-spacing: 0;
     }
+}
+
+/* ============================================================
+   大厅改造：「搜索 + 创建房间」工具条 + 房间列表独立滚动区
+   ------------------------------------------------------------
+   1) 原来的「创建房间」卡片（网格里的一个 .room）换成工具条上的按钮，
+      始终可见，搜索时也能建房。
+   2) 房间列表包进 .lobby-scroll，房间变多只在这个区域内滚动，
+      页面高度不再随房间数增长，标题、工具条、左右两栏都固定不动。
+   ============================================================ */
+
+/* 大厅面板改为纵向弹性列：工具条固定、滚动区占剩余高度 */
+.lobby{
+    display: flex;
+    flex-direction: column;
+}
+
+/* 工具条：与房间网格同宽居中；搜索框不再自己居中 */
+.lobby-toolbar{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto 14px;
+    padding: 0 24px;
+    box-sizing: border-box;
+}
+.lobby-toolbar .room-search{
+    width: auto;
+    flex: 0 1 260px;
+    min-width: 0;
+    height: 34px;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+/* 创建房间按钮：胶囊 + 绿色渐变，和房间卡片的暖木色、标题的蓝形成层次 */
+.lobby-create-btn{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 0 16px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #56bb45, #2f9e34);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(47,158,52,.34), inset 0 1px 0 rgba(255,255,255,.22);
+    transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+.lobby-create-btn .plus.icon{
+    margin: 0 !important;
+    font-size: 14px;
+}
+.lobby-create-btn:hover{
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow: 0 5px 14px rgba(47,158,52,.42), inset 0 1px 0 rgba(255,255,255,.26);
+}
+.lobby-create-btn:active{
+    transform: translateY(0) scale(.985);
+    box-shadow: 0 2px 6px rgba(47,158,52,.35);
+}
+.lobby-create-btn:focus-visible{
+    outline: 2px solid #2f9e34;
+    outline-offset: 2px;
+}
+
+/* 房间列表独立滚动区：
+   - 用 max-height（不是 height），房间少时自动收缩，不会留下大片空白；
+   - overscroll-behavior: contain 让滚到底时不再带动整页滚动（移动端关键）；
+   - scrollbar-gutter 预留滚动条位置，滚动条出现/消失时卡片不会横向跳一下 */
+.lobby-scroll{
+    position: relative;
+    max-height: calc(100vh - 250px);
+    /* 不用 min-height 撑高：房间只有一行时 180px 会把卡片底部裁掉，
+       高度交给内容自己决定，上限仍由上面的 max-height 控制 */
+    min-height: 0;
+    padding: 2px 0 6px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+}
+/* 细滚动条：浅色面板上不抢视线 */
+.lobby-scroll::-webkit-scrollbar{
+    width: 8px;
+}
+.lobby-scroll::-webkit-scrollbar-thumb{
+    background: #c8b79a;
+    border-radius: 8px;
+}
+.lobby-scroll::-webkit-scrollbar-thumb:hover{
+    background: #b7a284;
+}
+.lobby-scroll::-webkit-scrollbar-track{
+    background: transparent;
+}
+/* 滚动区自己控制上下留白，网格不再带 24px 外边距（否则顶部会空一条） */
+.lobby-scroll > .room-container{
+    margin: 0 auto 4px;
+}
+
+/* 空态提示：没有房间时告诉用户下一步做什么 */
+.lobby-empty{
+    width: fit-content;
+    margin: 22px auto 12px;
+    padding: 9px 18px;
+    font-size: 13px;
+    color: #8a5a2b;
+    background: #fff3e0;
+    border: 1px dashed #e8cfa3;
+    border-radius: 14px;
+}
+
+/* 平板及以下：堆叠布局，页面本身就长，滚动区按视口比例限高 */
+@media (max-width: 1100px){
+    .lobby-scroll{
+        max-height: 58vh;
+    }
+    .lobby-toolbar{
+        padding: 0 14px;
+    }
+}
+
+/* 手机：工具条收窄，搜索框占满剩余宽度，按钮不换行 */
+@media (max-width: 600px){
+    .lobby-toolbar{
+        gap: 8px;
+        padding: 0 12px;
+        margin-bottom: 10px;
+    }
+    .lobby-toolbar .room-search{
+        flex: 1 1 auto;
+        height: 32px;
+    }
+    .lobby-create-btn{
+        height: 32px;
+        padding: 0 13px;
+        font-size: 13px;
+    }
+    .lobby-scroll{
+        max-height: 56vh;
+        min-height: 0;
+    }
+}
+
+/* 手机端：房间网格改两列（此前 minmax(210px) 在窄屏只能排一列，
+   30 个房间要滚 30 屏）；卡片同步压缩内边距与头像尺寸，
+   滚动区高度按视口剩余空间给，尽量让整页控制在一屏内 */
+@media (max-width: 600px){
+    .lobby-scroll{
+        max-height: calc(100vh - 330px);
+        max-height: calc(100dvh - 330px);
+        min-height: 0;
+        /* 移动端滚动条是浮层，不需要预留位置，避免右侧多出一条 8px 空白 */
+        scrollbar-gutter: auto;
+    }
+    .lobby-scroll > .room-container{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 0 2px;
+    }
+    .lobby-scroll .room{
+        max-width: none;
+        min-height: 196px;
+        padding: 9px 8px 8px;
+        border-radius: 16px;
+    }
+    .lobby-scroll .room-avatar{
+        margin: 6px 0;
+    }
+    .lobby-scroll .player-avatar{
+        width: 44px;
+    }
+    .lobby-scroll .room-no{
+        font-size: 12px;
+    }
+    .lobby-scroll .room .tip{
+        margin: 4px 0;
+        font-size: 13px;
+    }
+    .lobby-scroll .room-visibility{
+        font-size: 11px;
+        padding: 2px 6px;
+    }
+    .lobby-empty{
+        margin: 16px auto 10px;
+        padding: 8px 14px;
+        font-size: 12px;
+    }
+}
+
+/* 滚动区视觉收尾：
+   1) 滚动条加淡淡的轨道底色，浅色面板上也能一眼看出「这里可以滚」；
+   2) 上下加极轻的内阴影，内容被边界裁切时不会像硬生生切断 */
+.lobby-scroll{
+    box-shadow: inset 0 12px 10px -10px rgba(120, 90, 50, .18),
+                inset 0 -14px 12px -12px rgba(120, 90, 50, .26);
+}
+.lobby-scroll::-webkit-scrollbar-track{
+    background: rgba(120, 90, 50, .07);
+    border-radius: 8px;
+}
+.lobby-scroll::-webkit-scrollbar-thumb{
+    background: #bda98a;
+}
+.lobby-scroll::-webkit-scrollbar-thumb:hover{
+    background: #a89372;
+}
+
+/* 空态：面板不再被 flex 拉伸撑满整列，避免提示条下方出现一大片空白；
+   同时把滚动条颜色改用标准属性（Chrome 121+/Firefox 都认），
+   与 ::-webkit-scrollbar 并存时以前者为准，否则细滚动条会淡到看不见 */
+.lobby.is-empty{
+    flex: 0 0 auto;
+}
+.lobby-scroll{
+    /* 只保留 ::-webkit-scrollbar 自定义样式：同时写 scrollbar-width/color 时
+       Chrome 会改用 thin 系统滚动条，自定义样式（含轨道底色）会被忽略，
+       浅色面板上几乎看不见滚动条 */
+}
+
+/* 滚动条最终配色：滚动区本身是透明背景（透出背景图），
+   轨道给不透明米色、滑块加深，避免在花哨背景上「看不见但占着 8px」 */
+.lobby-scroll::-webkit-scrollbar{
+    width: 8px;
+}
+.lobby-scroll::-webkit-scrollbar-track{
+    background: #efe0c9;
+    border-radius: 8px;
+}
+.lobby-scroll::-webkit-scrollbar-thumb{
+    background: #a98a5f;
+    border-radius: 8px;
+    border: 1px solid #efe0c9;
+}
+.lobby-scroll::-webkit-scrollbar-thumb:hover{
+    background: #8f7147;
+}
+
+/* ============================================================
+   大厅房间卡片视觉重做（覆盖此前所有 .room 规则）
+   ------------------------------------------------------------
+   结构变化：
+     · 顶部 4px 状态色条 + 左上房间号 + 右上公开/私人徽章（绝对定位，不占主内容）
+     · 状态胶囊（等待加入 / 准备中 / 游戏中 / 对局结束），不同状态不同配色
+     · 双圆形头像居中 + 中间 VS 分隔；空位用虚线头像 + 「空位」文字
+     · 底部主按钮随状态切换：加入房间 / 输入密码加入 / 观战 / 我的房间 / 已满员
+   所有规则统一加 .lobby-scroll 前缀，特异性高于此前散落的 .room 规则，
+   且只作用在大厅卡片上，不影响房间内棋盘区。
+   ============================================================ */
+
+/* ---------- 卡片本体 ---------- */
+.lobby-scroll .room{
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 236px;
+    min-height: 216px;
+    height: auto;
+    /* 上内边距 = 房间号那一行的留白：房间号绝对定位在 9px、高 16px（到 25px），
+       状态胶囊从 32px 开始，两者之间留 7px，避免胶囊「顶」在房间号下面 */
+    padding: 32px 12px 12px;
+    border: 1px solid #ecd9b8;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fffdf9 0%, #fdf4e6 100%);
+    box-shadow: 0 1px 2px rgba(120, 86, 40, .08),
+                0 10px 20px -10px rgba(120, 86, 40, .34);
+    overflow: hidden;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.lobby-scroll .room:hover{
+    transform: translateY(-3px);
+    border-color: #e2c795;
+    box-shadow: 0 2px 4px rgba(120, 86, 40, .08),
+                0 16px 28px -14px rgba(120, 86, 40, .38);
+}
+/* 顶部状态色条：等待=绿、准备中=蓝、对局=橙、结束=灰 */
+.lobby-scroll .room::before{
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #7bd07f, #3aa33f);
+}
+.lobby-scroll .room.state-room::before{
+    background: linear-gradient(90deg, #86c8f5, #3f9ce0);
+}
+.lobby-scroll .room.state-playing::before{
+    background: linear-gradient(90deg, #ffc46b, #ee8b21);
+}
+.lobby-scroll .room.state-over::before{
+    background: linear-gradient(90deg, #d5cdc0, #b0a696);
+}
+
+/* ---------- 左上：房间号 ---------- */
+.lobby-scroll .room .room-no{
+    position: absolute;
+    top: 9px;
+    left: 12px;
+    order: 0;
+    /* 用块级 + 行内文字：省略号能作用在「房间号: 100001」整行上 */
+    display: block;
+    max-width: calc(100% - 88px);
+    padding: 0;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    font-variant-numeric: tabular-nums;
+    color: #a98a5f;
+    background: none;
+    border-radius: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* 标签比数字轻一档：字重与字号各降一级，靠颜色差拉开层次，避免整行糊成一片 */
+.lobby-scroll .room .room-no-label{
+    margin-right: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #b39c79;
+}
+.lobby-scroll .room .room-no-value{
+    letter-spacing: .4px;
+}
+
+/* ---------- 右上：公开 / 私人徽章 ---------- */
+.lobby-scroll .room .room-visibility{
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    order: 0;
+    margin: 0;
+    padding: 1px 7px;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 15px;
+    border-radius: 999px;
+}
+.lobby-scroll .room .room-visibility .icon{
+    margin: 0 !important;
+    font-size: 10px;
+    /* 图标盒高 1em(10px)，若继承 15px 行高，字形会按 15px 行盒落基线，
+       墨迹整体比文字低 2.1px。把行高锁成 1em 才能让字形在自己的盒子里居中。 */
+    line-height: 1;
+}
+.lobby-scroll .room .room-visibility.public{
+    color: #2b6cb0;
+    background: #eaf3fd;
+    border: 1px solid #cfe4f7;
+}
+.lobby-scroll .room .room-visibility.private{
+    color: #9a6a1f;
+    background: #fdf3e2;
+    border: 1px solid #eed9b6;
+}
+
+/* ---------- 状态胶囊 ---------- */
+.lobby-scroll .room .tip{
+    width: auto;
+    margin: 0;
+    padding: 2px 12px;
+    font-size: 12px;
+    line-height: 17px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    color: #2f7d38;
+    background: #eaf7ec;
+    border: 1px solid #cbe8d1;
+    border-radius: 999px;
+}
+/* 等待态不再把标题推到底部（旧规则 margin-top:auto 会架空中部） */
+.lobby-scroll .room.state-waiting .tip{
+    margin-top: 0;
+}
+.lobby-scroll .room.state-room .tip{
+    color: #1f6fb2;
+    background: #e9f3fc;
+    border-color: #c9e1f5;
+}
+.lobby-scroll .room.state-playing .tip{
+    color: #9a5a12;
+    background: #fdf1de;
+    border-color: #f2dbb8;
+}
+.lobby-scroll .room.state-over .tip{
+    color: #6c6459;
+    background: #f1eeea;
+    border-color: #ded7cd;
+}
+
+/* ---------- 双座位 ---------- */
+.lobby-scroll .room .room-avatar{
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    margin: 12px 0 0;
+    gap: 2px;
+    align-items: flex-start;
+    justify-content: center;
+}
+.lobby-scroll .room .room-left,
+.lobby-scroll .room .room-right{
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+}
+.lobby-scroll .room .player-avatar{
+    width: 54px;
+    height: 54px;
+    margin: 0;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: #f6ead6;
+    object-fit: cover;
+    box-shadow: 0 3px 8px rgba(140, 100, 50, .22);
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+.lobby-scroll .room .room-right .player-avatar{
+    cursor: pointer;
+}
+.lobby-scroll .room .room-right .player-avatar:hover{
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 5px 12px rgba(140, 100, 50, .3);
+}
+/* 空位：虚线头像 + 弱化底色，一眼能看出「这里还缺一个人」 */
+.lobby-scroll .room .player-avatar.vacant{
+    border-style: dashed;
+    border-color: #e0c8a2;
+    background: #fdf8ee;
+    box-shadow: none;
+    opacity: .9;
+}
+.lobby-scroll .room .player-name{
+    max-width: 100%;
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: #6b543a;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.lobby-scroll .room .seat-vacant{
+    color: #bcab93;
+    font-weight: 400;
+}
+.lobby-scroll .room .room-vs{
+    flex: 0 0 auto;
+    align-self: flex-start;
+    margin-top: 20px;
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    color: #a8906f;
+    user-select: none;
+}
+
+/* ---------- 底部操作区 ---------- */
+.lobby-scroll .room .room-card-foot{
+    width: 100%;
+    margin-top: auto;
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+.lobby-scroll .room-join-btn{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, #59c25a 0%, #2f9e34 100%);
+    box-shadow: 0 4px 10px -3px rgba(47, 158, 52, .55),
+                inset 0 1px 0 rgba(255, 255, 255, .28);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+.lobby-scroll .room-join-btn .icon{
+    margin: 0 !important;
+    font-size: 14px;
+    line-height: 1;
+    vertical-align: middle;
+    /* 字号由 12px 提到 14px，与 13px 的中文文字视觉重量接近。
+       位移按「墨迹」而不是「盒子」定：把按钮截成 10 倍图逐像素量墨迹包围盒，
+       图标墨迹中心比汉字墨迹中心低 1.7px（盒子中心线虽重合，但 Icons 字形
+       在 em 盒里偏下、汉字墨迹又偏上），故上移 1.7px 让两个墨迹中心对齐。 */
+    transform: translateY(-1.7px);
+}
+.lobby-scroll .room-join-btn:hover{
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -4px rgba(47, 158, 52, .6),
+                inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.lobby-scroll .room-join-btn:active{
+    transform: translateY(0) scale(.985);
+}
+.lobby-scroll .room-join-btn:focus-visible{
+    outline: 2px solid #2f9e34;
+    outline-offset: 2px;
+}
+/* 私人房间：琥珀色，与「公开房间」的绿色按钮区分，点击后弹密码框 */
+.lobby-scroll .room-join-btn.is-private{
+    background: linear-gradient(135deg, #f3b45a 0%, #dd7f1f 100%);
+    box-shadow: 0 4px 10px -3px rgba(221, 127, 31, .55),
+                inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.lobby-scroll .room-join-btn.is-private:hover{
+    box-shadow: 0 6px 14px -4px rgba(221, 127, 31, .6),
+                inset 0 1px 0 rgba(255, 255, 255, .32);
+}
+.lobby-scroll .room-join-btn.is-private:focus-visible{
+    outline-color: #dd7f1f;
+}
+/* 观战：浅绿描边，视觉上比「加入」次一级 */
+.lobby-scroll .room-join-btn.is-spectate{
+    color: #2b7a3a;
+    background: #eef9ef;
+    border: 1px solid #b9dfc0;
+    box-shadow: none;
+}
+.lobby-scroll .room-join-btn.is-spectate:hover{
+    background: #e2f5e5;
+    filter: none;
+    transform: none;
+    box-shadow: none;
+}
+/* 不可操作：占位说明（我的房间 / 已满员 / 对局中 / 已结束） */
+.lobby-scroll .room-join-btn.is-mine,
+.lobby-scroll .room-join-btn:disabled{
+    color: #9a8d7c;
+    background: #f3eee6;
+    border: 1px dashed #ded1bd;
+    box-shadow: none;
+    cursor: default;
+    font-weight: 500;
+}
+.lobby-scroll .room-join-btn:disabled:hover{
+    transform: none;
+    filter: none;
+    box-shadow: none;
+}
+/* 观战人数：按钮下方一行浅灰小字 */
+.lobby-scroll .room .room-spectators{
+    order: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 14px;
+    color: #a08a6d;
+}
+.lobby-scroll .room .room-spectators .icon{
+    margin: 0 !important;
+    font-size: 10px;
+    /* 同徽章图标：不锁行高的话字形会按 14px 行盒落基线，墨迹比文字低约 2px */
+    line-height: 1;
+}
+/* 管理员按钮：底部并排两个小按钮，不挤压主按钮 */
+.lobby-scroll .room .room-admin-wrap{
+    order: 0;
+    margin: 2px 0 0;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+.lobby-scroll .room .room-admin-wrap .mini-btn{
+    flex: 1 1 0;
+    padding: 1px 0;
+    font-size: 11px;
+    line-height: 15px;
+    border-radius: 7px;
+}
+
+/* ---------- 手机：两列窄卡片，压缩尺寸并隐藏 VS ---------- */
+@media (max-width: 600px){
+    .lobby-scroll .room{
+        min-height: 188px;
+        /* 手机上房间号高 17px（8→25），胶囊从 30px 起，留 5px */
+        padding: 30px 9px 9px;
+        border-radius: 15px;
+    }
+    .lobby-scroll .room .room-no{
+        font-size: 11px;
+        top: 8px;
+        left: 9px;
+        max-width: calc(100% - 74px);
+    }
+    /* 手机端窄卡：标签再压 1px，保证「房间号: 100001」整行不被省略号截断 */
+    .lobby-scroll .room .room-no-label{
+        margin-right: 2px;
+        font-size: 10px;
+    }
+    .lobby-scroll .room .room-visibility{
+        top: 6px;
+        right: 7px;
+        padding: 1px 6px;
+        font-size: 10px;
+        line-height: 14px;
+    }
+    .lobby-scroll .room .tip{
+        padding: 2px 10px;
+        font-size: 11px;
+        line-height: 16px;
+    }
+    .lobby-scroll .room .room-avatar{
+        margin-top: 10px;
+        gap: 0;
+    }
+    .lobby-scroll .room .player-avatar{
+        width: 44px;
+        height: 44px;
+        border-width: 2px;
+    }
+    .lobby-scroll .room .player-name{
+        margin-top: 5px;
+        font-size: 11px;
+        line-height: 15px;
+    }
+    /* 窄卡片里 VS 会把两个头像挤开，直接不显示 */
+    .lobby-scroll .room .room-vs{
+        display: none;
+    }
+    .lobby-scroll .room .room-card-foot{
+        padding-top: 10px;
+        gap: 5px;
+    }
+    .lobby-scroll .room-join-btn{
+        height: 31px;
+        font-size: 12px;
+        border-radius: 10px;
+    }
+    .lobby-scroll .room .room-spectators{
+        font-size: 10px;
+    }
+}
+
+/* 管理员在房间卡片上的「巡查 / 解散」改用浅色小标签：
+   主按钮（加入房间）才是这一行视觉重点，管理操作不该比它更抢眼。
+   全局的实心蓝/红样式仍保留给在线列表使用，这里只覆盖卡片内部。 */
+.lobby-scroll .room .room-admin-wrap .mini-btn.admin-view{
+    color: #4a6ae8;
+    background: #eef2fe;
+    border: 1px solid #ccd9fb;
+}
+.lobby-scroll .room .room-admin-wrap .mini-btn.admin-ban{
+    color: #c0392b;
+    background: #fdeeee;
+    border: 1px solid #f3cfcd;
+}
+.lobby-scroll .room .room-admin-wrap .mini-btn.admin-view:hover{
+    background: #e3eafd;
+}
+.lobby-scroll .room .room-admin-wrap .mini-btn.admin-ban:hover{
+    background: #fbe2e1;
 }
