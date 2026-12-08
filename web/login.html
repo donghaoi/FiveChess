@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.w3.org/1999/xhtml">
+<html lang="zh-CN" xmlns:th="http://www.w3.org/1999/xhtml">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>登录</title>
+    <title>五子棋在线联机对战</title>
+    <!-- 未登录访问首页会被 common.js 跳到本页，谷歌执行 JS 后看到的就是这一页 -->
+    <meta name="description" content="五子棋在线联机对战，打开网页即可与好友实时对战。支持创建公开或私人房间、按房间号加入、观战对局、悔棋与复盘、实时聊天和历史战绩，无需下载安装，电脑和手机浏览器都能直接开局。">
     <!-- 首帧兜底：这段必须在外部样式表之前，浏览器拿到 HTML 就能把画布铺成深色，
          不会先白一下再变深（放到 link 之后就只能等样式表下载完才生效） -->
     <style>
@@ -172,7 +174,7 @@
 <div class="login-bg" aria-hidden="true"></div>
     <!--登录界面-->
     <div class="content" id="login">
-        <h2 class="ui white header">在线联机五子棋</h2>
+        <h2 class="ui white header">五子棋在线联机对战</h2>
         <h3 class="ui black header">登录</h3><br>
         <div class="">
             <div class="fc-account-wrap">
@@ -224,7 +226,7 @@
     </div>
     <!--注册界面-->
     <div class="content" id="register">
-        <h2 class="ui white header">在线联机五子棋</h2>
+        <h2 class="ui white header">五子棋在线联机对战</h2>
         <h3 class="ui black header">注册</h3><br>
         <div class="">
             <div class="ui labeled input">

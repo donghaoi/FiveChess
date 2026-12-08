@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-	<title>在线联机五子棋</title>
+	<title>五子棋在线联机对战</title>
+	<!-- 搜索结果标题下面那段摘要就来自这里 -->
+	<meta name="description" content="五子棋在线联机对战，打开网页即可与好友实时对战。支持创建公开或私人房间、按房间号加入、观战对局、悔棋与复盘、实时聊天和历史战绩，无需下载安装，电脑和手机浏览器都能直接开局。">
 	<!-- 首帧兜底：样式表就绪前先把画布铺成主题深色，避免开页时先白一下 -->
 	<style>
 		html, body{ background-color: #1b1b1b; }
@@ -310,20 +312,30 @@
 <body >
 <!-- 启动期背景（Vue 挂载前顶住画面，挂载后被 app 内的 .bg-layer 覆盖） -->
 <div id="bootBg" aria-hidden="true"></div>
+<!-- 给不执行 JavaScript 的爬虫（百度为主）和禁用脚本的浏览器一份可读的页面说明。
+     正常浏览器不会渲染 noscript，不影响游戏界面 -->
+<noscript>
+	<div style="position:relative;z-index:2;max-width:760px;margin:40px auto;padding:24px 28px;background:#fff;color:#222;border-radius:10px;line-height:1.9;font-family:'Microsoft YaHei',sans-serif;">
+		<h1 style="font-size:22px;margin:0 0 12px;">五子棋在线联机对战</h1>
+		<p style="margin:0 0 10px;">这是一个打开网页就能玩的在线五子棋，无需下载安装客户端，电脑和手机浏览器都可以直接开局。</p>
+		<p style="margin:0 0 10px;">主要玩法：创建公开房间或需要密码的私人房间；把房间号发给好友即可加入对局；一局结束后可以悔棋、复盘，并在历史战绩里查看每局的开始时间、结束时间、对手、步数和胜负结果。房间内与公共大厅都支持实时聊天，旁观者可以进入房间观战。</p>
+		<p style="margin:0;">请启用浏览器的 JavaScript 后访问本站，或直接<a href="./login.html" style="color:#2185d0;">登录 / 注册账号</a>开始对局。</p>
+	</div>
+</noscript>
 <div id="app" v-cloak>
 	<!-- 背景层：固定在视口，任何分辨率、滚动与缩放都完整铺满，不随内容高度截断 -->
 	<div class="bg-layer" :style="'background-image: url('+background_image+')'"></div>
 	<!-- 连接状态提示条：任何一次连接/重连都立刻出现（连接中带转圈），点击可立即重试，恢复后淡出 -->
 	<transition name="fc-banner">
 		<div class="fc-conn-banner" v-if="connBanner" :class="{busy: connBannerBusy}" @click="forceReconnect()">
-			<span class="fc-conn-spin" v-if="connBannerBusy" aria-hidden="true"></span><span class="fc-conn-text">{{connBanner}}</span><span class="fc-conn-hint" v-if="connBannerHint">{{connBannerHint}}</span>
+			<span class="fc-conn-spin" v-if="connBannerBusy" aria-hidden="true"></span><span class="fc-conn-text" v-text="connBanner"></span><span class="fc-conn-hint" v-if="connBannerHint" v-text="connBannerHint"></span>
 		</div>
 	</transition>
 	<!-- 刷新后恢复房间/观战/历史时的等待提示：避开「只有背景图」的空白期，恢复结束即淡出 -->
 	<div class="fc-restore-mask" :class="{'is-visible': restoreMask}" role="status" aria-live="polite">
 		<div class="fc-restore-box">
 			<span class="fc-restore-spin" aria-hidden="true"></span>
-			<span class="fc-restore-text">{{restoreMaskText}}</span>
+			<span class="fc-restore-text" v-text="restoreMaskText"></span>
 		</div>
 	</div>
 	<div class="wrapper">
@@ -335,18 +347,18 @@
 			     左右两块昵称区等宽，因此中间的数字始终落在胶囊正中心 -->
 			<div class="score-bar" id="scoreBar" v-if="scoreBarVisible" :title="'本房间实时比分：' + scoreFullNameLeft + ' ' + scoreLeft + ' : ' + scoreRight + ' ' + scoreFullNameRight">
 				<span class="score-player" :class="{leader: scoreLeft > scoreRight}">
-					<span class="score-name">{{scoreNameLeft}}</span>
+					<span class="score-name" v-text="scoreNameLeft"></span>
 					<span class="score-badge" v-if="scoreMeOnLeft">我</span>
 				</span>
-				<span class="score-num" :class="{'is-lead': scoreLeft > scoreRight}">{{scoreLeft}}</span>
+				<span class="score-num" :class="{'is-lead': scoreLeft > scoreRight}"><span v-text="scoreLeft"></span></span>
 				<span class="score-sep">:</span>
-				<span class="score-num" :class="{'is-lead': scoreRight > scoreLeft}">{{scoreRight}}</span>
+				<span class="score-num" :class="{'is-lead': scoreRight > scoreLeft}"><span v-text="scoreRight"></span></span>
 				<span class="score-player" :class="{leader: scoreRight > scoreLeft}">
 					<span class="score-badge" v-if="scoreMeOnRight">我</span>
-					<span class="score-name">{{scoreNameRight}}</span>
+					<span class="score-name" v-text="scoreNameRight"></span>
 				</span>
 			</div>
-			<h1 class="title ui blue header" id="title"><span class="pk-switch-wrap" v-show="roomReady && !spectateMode && isMyRoomOwner" @click="toggleRoomOpen()" :title="roomIsOpen ? '公开房间：任何人可加入' : '私人房间：需要密码加入，受邀玩家可直接加入'"><span class="pk-label" :class="{on: !roomIsOpen}">私人</span><span class="pk-switch" :class="roomIsOpen ? 'is-public' : 'is-private'"><span class="pk-knob"></span></span><span class="pk-label" :class="{on: roomIsOpen}">公开</span></span><span class="title-main">{{ titleText }}</span><span class="title-spectators" v-if="roomReady">观战 {{mySpectatorCount}} 人</span></h1>
+			<h1 class="title ui blue header" id="title"><span class="pk-switch-wrap" v-show="roomReady && !spectateMode && isMyRoomOwner" @click="toggleRoomOpen()" :title="roomIsOpen ? '公开房间：任何人可加入' : '私人房间：需要密码加入，受邀玩家可直接加入'"><span class="pk-label" :class="{on: !roomIsOpen}">私人</span><span class="pk-switch" :class="roomIsOpen ? 'is-public' : 'is-private'"><span class="pk-knob"></span></span><span class="pk-label" :class="{on: roomIsOpen}">公开</span></span><span class="title-main" v-text="titleText"></span><span class="title-spectators" v-if="roomReady">观战 <span v-text="mySpectatorCount"></span> 人</span></h1>
 		</div>
 		<!--用户信息-->
 		<div class="container-all">
@@ -358,7 +370,7 @@
 						<input type="file" ref="avatarInput" class="avatar-file" accept="image/*" style="display:none" @change="onAvatarPicked">
 					</div>
 					<div class="name-container">
-						<p class="ui green header name">{{user.name}}<span v-if="isMyRoomOwner" class="owner-badge">(房主)</span></p>
+						<p class="ui green header name"><span v-text="user.name"></span><span v-if="isMyRoomOwner" class="owner-badge">(房主)</span></p>
 					</div>
 				</div>
 				<div class="btn-container">
@@ -376,7 +388,7 @@
 						<div class="ui floating dropdown icon button">
 							<i class="dropdown icon"></i>
 							<div class="menu">
-								<div class="item" v-for="(bg,index) in bgs" @click="changeBg(bg.url)"><i class="image icon"></i>{{bg.name}}</div>
+								<div class="item" v-for="(bg,index) in bgs" @click="changeBg(bg.url)"><i class="image icon"></i><span v-text="bg.name"></span></div>
 							</div>
 						</div>
 </div>
@@ -384,22 +396,22 @@
 					<div class="admin-banned-box" v-if="isAdmin && lobbyReady">
 						<div class="admin-banned-head" @click="adminBannedOpen = !adminBannedOpen">
 							<span class="admin-banned-title">封号名单</span>
-							<span class="admin-banned-count">{{adminBannedList.length}} 人</span>
-							<span class="admin-banned-toggle">{{adminBannedOpen ? '收起' : '展开'}}</span>
+							<span class="admin-banned-count"><span v-text="adminBannedList.length"></span> 人</span>
+							<span class="admin-banned-toggle" v-text="adminBannedOpen ? '收起' : '展开'"></span>
 						</div>
 						<div class="admin-banned-list" v-show="adminBannedOpen">
 							<div class="admin-banned-item" v-for="b in adminBannedView" :key="b.id">
 								<div class="admin-banned-line1">
-									<span class="admin-banned-name" :title="(b.nick || b.name || b.login)">{{b.nick || b.name || b.login}}</span>
+									<span class="admin-banned-name" :title="(b.nick || b.name || b.login)" v-text="b.nick || b.name || b.login"></span>
 									<button class="mini-btn admin-view" @click="adminUnban(b)">解除封号</button>
 								</div>
 								<div class="admin-banned-line2">
-									<span class="admin-banned-ip" :title="bannedIpTitle(b)">已封IP：{{bannedIpText(b)}}</span>
-									<span class="admin-banned-time">{{b.banTime || ''}}</span>
+									<span class="admin-banned-ip" :title="bannedIpTitle(b)">已封IP：<span v-text="bannedIpText(b)"></span></span>
+									<span class="admin-banned-time" v-text="b.banTime || ''"></span>
 								</div>
 							</div>
 							<div v-if="adminBannedList.length === 0" class="admin-banned-empty">暂无封号账号</div>
-							<div v-else-if="adminBannedList.length > 10" class="admin-banned-more">仅显示最近 10 个，共 {{adminBannedList.length}} 个</div>
+							<div v-else-if="adminBannedList.length > 10" class="admin-banned-more">仅显示最近 10 个，共 <span v-text="adminBannedList.length"></span> 个</div>
 						</div>
 					</div>
 				</div>
@@ -427,22 +439,22 @@
 					<div class="room-container">
 						<div class="room" :class="'state-' + (room.state || 'waiting')" v-for="(room,index) in roomsFiltered" :key="room.id || room.roomNo">
 							<!-- 顶部：房间号（左）+ 公开/私人标识（右），绝对定位，不占主内容高度 -->
-							<div class="room-no" :title="'房间号：' + (room.roomNo || '')"><span class="room-no-label">房间号:</span><span class="room-no-value">{{room.roomNo || '------'}}</span></div>
-							<div class="room-visibility" v-if="room.state=='waiting' || room.state=='room'" :class="room.open===false?'private':'public'" :title="room.open===false?'私人房间：需要密码加入':'公开房间：任何人可加入'"><i :class="room.open===false?'lock icon':'globe icon'"></i>{{room.open===false?'私人':'公开'}}</div>
+							<div class="room-no" :title="'房间号：' + (room.roomNo || '')"><span class="room-no-label">房间号:</span><span class="room-no-value" v-text="room.roomNo || '------'"></span></div>
+							<div class="room-visibility" v-if="room.state=='waiting' || room.state=='room'" :class="room.open===false?'private':'public'" :title="room.open===false?'私人房间：需要密码加入':'公开房间：任何人可加入'"><i :class="room.open===false?'lock icon':'globe icon'"></i><span v-text="room.open===false?'私人':'公开'"></span></div>
 
 							<!-- 状态胶囊：等待加入 / 准备中 / 游戏中 / 对局结束 -->
-							<h4 class="tip">{{room.state=='waiting'?'等待加入':(room.state=='over'?'对局结束':(room.state=='room'?'准备中':'游戏中'))}}</h4>
+							<h4 class="tip" v-text="room.state=='waiting'?'等待加入':(room.state=='over'?'对局结束':(room.state=='room'?'准备中':'游戏中'))"></h4>
 
 							<!-- 双座位：左为房主、右为加入者；空位显示虚线头像，点击仍可直接加入 -->
 							<div class="room-avatar">
 								<div class="room-left">
 									<img class="player-avatar" :src="roomAvatarSrc(room, 1)" @error="onRoomAvatarError(room, 1)">
-									<p class="player-name">{{room.playerName1}}</p>
+									<p class="player-name" v-text="room.playerName1"></p>
 								</div>
 								<div class="room-vs" aria-hidden="true">VS</div>
 								<div class="room-right" :class="{empty: String(room.playerId2)==='-1'}">
 									<img class="player-avatar" :class="{vacant: String(room.playerId2)==='-1'}" @click="joinRoom(room)" :src="roomAvatarSrc(room, 2)" @error="onRoomAvatarError(room, 2)">
-									<p v-show="String(room.playerId2)!=='-1'" class="player-name">{{room.playerName2}}</p>
+									<p v-show="String(room.playerId2)!=='-1'" class="player-name" v-text="room.playerName2"></p>
 									<p v-if="String(room.playerId2)==='-1'" class="player-name seat-vacant">空位</p>
 								</div>
 							</div>
@@ -452,7 +464,7 @@
 								<!-- 有空位且未开局：可加入（私人房间按钮上带锁，点击后弹密码框） -->
 								<template v-if="String(room.playerId2)==='-1' && room.state!=='playing' && room.state!=='over'">
 									<button v-if="String(room.playerId1)!==String(user.id)" type="button" class="room-join-btn" :class="{'is-private': room.open===false}" @click="joinRoom(room)" :title="room.open===false?'私人房间，需要输入密码':'直接加入该房间'">
-										<i :class="room.open===false?'lock icon':'sign-in icon'"></i><span>{{room.open===false?'输入密码加入':'加入房间'}}</span>
+										<i :class="room.open===false?'lock icon':'sign-in icon'"></i><span v-text="room.open===false?'输入密码加入':'加入房间'"></span>
 									</button>
 									<button v-else type="button" class="room-join-btn is-mine" disabled>我的房间 · 等待对手</button>
 								</template>
@@ -462,10 +474,10 @@
 										<i class="eye icon"></i><span>观战</span>
 									</button>
 									<button v-else type="button" class="room-join-btn is-mine" disabled>对局进行中</button>
-									<div class="room-spectators"><i class="eye icon"></i>{{room.spectatorCount||0}} 人观战</div>
+									<div class="room-spectators"><i class="eye icon"></i><span v-text="room.spectatorCount||0"></span> 人观战</div>
 								</template>
 								<!-- 满员 / 已结束：不可加入，给出明确状态 -->
-								<button v-else type="button" class="room-join-btn is-mine" disabled>{{room.state=='over' ? '本局已结束' : (room.state=='room' ? '等待开始' : '房间已满员')}}</button>
+								<button v-else type="button" class="room-join-btn is-mine" disabled v-text="room.state=='over' ? '本局已结束' : (room.state=='room' ? '等待开始' : '房间已满员')"></button>
 
 								<!-- 管理员：巡查任意房间（含私人房）/ 解散房间 -->
 								<div class="room-admin-wrap" v-if="isAdmin">
@@ -483,12 +495,12 @@
 					<!-- 房间名称统一在页面标题栏展示（房间内标题栏显示「房间名称：XXX」），此处不再重复显示 -->
 					<canvas  id="chessBoard" class="chessBoard" style="background-color: #DEB887;" width="540px" height="540px"></canvas>
 					<div class="room-players" v-show="roomReady || spectateMode || adminViewOpen">
-						<span class="rp-name rp-owner">{{roomViewSrc.playerName1}}<span class="rp-owner-tag">(房主)</span><span class="rp-ready" :class="{ready: playerReady(1)}" v-show="roomReady || spectateMode || adminViewOpen">{{ playerReady(1) ? '已准备' : '未准备' }}</span><span class="rp-admin-actions" v-if="isAdmin && !spectateMode"><button class="mini-btn admin-mute" v-if="canManageId(roomViewSrc.playerId1)" :class="{muted: mutedStateOf(roomViewSrc.playerId1)}" @click="adminToggleMuteById(roomViewSrc.playerId1)">{{ mutedStateOf(roomViewSrc.playerId1) ? '解除禁言' : '禁言' }}</button><button class="mini-btn admin-ban" v-if="canManageId(roomViewSrc.playerId1)" @click="adminBanById(roomViewSrc.playerId1, roomViewSrc.playerName1)">封号</button></span></span>
-						<span class="rp-name rp-guest">{{(roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1') ? roomViewSrc.playerName2 : '等待加入···'}}<span class="rp-ready" :class="{ready: playerReady(2)}" v-if="roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1'" v-show="roomReady || spectateMode || adminViewOpen">{{ playerReady(2) ? '已准备' : '未准备' }}</span><span class="rp-admin-actions" v-if="isAdmin && !spectateMode && roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1'"><button class="mini-btn admin-mute" v-if="canManageId(roomViewSrc.playerId2)" :class="{muted: mutedStateOf(roomViewSrc.playerId2)}" @click="adminToggleMuteById(roomViewSrc.playerId2)">{{ mutedStateOf(roomViewSrc.playerId2) ? '解除禁言' : '禁言' }}</button><button class="mini-btn admin-ban" v-if="canManageId(roomViewSrc.playerId2)" @click="adminBanById(roomViewSrc.playerId2, roomViewSrc.playerName2)">封号</button></span></span>
+						<span class="rp-name rp-owner"><span v-text="roomViewSrc.playerName1"></span><span class="rp-owner-tag">(房主)</span><span class="rp-ready" :class="{ready: playerReady(1)}" v-show="roomReady || spectateMode || adminViewOpen" v-text="playerReady(1) ? '已准备' : '未准备'"></span><span class="rp-admin-actions" v-if="isAdmin && !spectateMode"><button class="mini-btn admin-mute" v-if="canManageId(roomViewSrc.playerId1)" :class="{muted: mutedStateOf(roomViewSrc.playerId1)}" @click="adminToggleMuteById(roomViewSrc.playerId1)" v-text="mutedStateOf(roomViewSrc.playerId1) ? '解除禁言' : '禁言'"></button><button class="mini-btn admin-ban" v-if="canManageId(roomViewSrc.playerId1)" @click="adminBanById(roomViewSrc.playerId1, roomViewSrc.playerName1)">封号</button></span></span>
+						<span class="rp-name rp-guest"><span v-text="(roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1') ? roomViewSrc.playerName2 : '等待加入···'"></span><span class="rp-ready" :class="{ready: playerReady(2)}" v-if="roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1'" v-show="roomReady || spectateMode || adminViewOpen" v-text="playerReady(2) ? '已准备' : '未准备'"></span><span class="rp-admin-actions" v-if="isAdmin && !spectateMode && roomViewSrc.playerId2 && roomViewSrc.playerId2!='-1'"><button class="mini-btn admin-mute" v-if="canManageId(roomViewSrc.playerId2)" :class="{muted: mutedStateOf(roomViewSrc.playerId2)}" @click="adminToggleMuteById(roomViewSrc.playerId2)" v-text="mutedStateOf(roomViewSrc.playerId2) ? '解除禁言' : '禁言'"></button><button class="mini-btn admin-ban" v-if="canManageId(roomViewSrc.playerId2)" @click="adminBanById(roomViewSrc.playerId2, roomViewSrc.playerName2)">封号</button></span></span>
 					</div>
 					<div>
 						<div style="text-align: center;" v-show="!spectateMode && !adminViewOpen">
-<button @click="getReady()" :class="gameReady ? 'ui orange button' : 'ui green button'" v-show="!gameStarted">{{ gameReady ? '取消准备' : '准备' }}</button>
+<button @click="getReady()" :class="gameReady ? 'ui orange button' : 'ui green button'" v-show="!gameStarted" v-text="gameReady ? '取消准备' : '准备'"></button>
 							<button v-show="gameReady && gameStarted" @click="regretOne()" class="ui green button">悔棋</button>
 							<button v-show="gameReady && gameStarted" @click="surrender()" class="ui green button">认输</button>
 							<button v-show="gameReady && gameStarted" @click="peace()" class="ui green button">求和</button>
@@ -536,12 +548,12 @@
 							</tr></thead>
 							<tbody>
 							<tr v-for="(game,index) in historyGames">
-								<td data-label="序号">{{index+1}}</td>
-								<td data-label="开始时间">{{game.start}}</td>
-								<td data-label="结束时间">{{game.end}}</td>
-								<td data-label="对手昵称">{{game.player1==user.id?game.name2:game.name1}}</td>
-								<td data-label="步数">{{game.steps}}</td>
-								<td data-label="结局"><button :class="resultClass(game)">{{showResult(game)}}</button></td>
+								<td data-label="序号" v-text="index+1"></td>
+								<td data-label="开始时间" v-text="game.start"></td>
+								<td data-label="结束时间" v-text="game.end"></td>
+								<td data-label="对手昵称" v-text="game.player1==user.id?game.name2:game.name1"></td>
+								<td data-label="步数" v-text="game.steps"></td>
+								<td data-label="结局"><button :class="resultClass(game)" v-text="showResult(game)"></button></td>
 								<td data-label="操作"><button class="ui blue button" @click="review(index,game)">复盘</button></td>
 							</tr>
 							</tbody>
@@ -549,9 +561,9 @@
 					</div>
 					<div class="history-pager">
 						<button class="pager-btn" :disabled="!hasLastPage" @click="getHistoryGame(pageNum-1)">上一页</button>
-						<span class="pager-pos">{{pageNum}}/{{totalPage || 1}}</span>
+						<span class="pager-pos"><span v-text="pageNum"></span>/<span v-text="totalPage || 1"></span></span>
 						<button class="pager-btn" :disabled="!hasNextPage" @click="getHistoryGame(pageNum+1)">下一页</button>
-						<span class="pager-total">{{'共'+totalNum+'条'}}</span>
+						<span class="pager-total" v-text="'共'+totalNum+'条'"></span>
 					</div>
 				</div>
 			</div>
@@ -564,7 +576,7 @@
 				<div class="online-list">
 <div class="online-top">
 						<div class="online-title">在线用户列表</div>
-						<div class="online-count">在线：{{onlineCount}}人</div>
+						<div class="online-count">在线：<span v-text="onlineCount"></span>人</div>
 					</div>
 					<div class="online-search">
 						<i class="search icon"></i>
@@ -573,12 +585,12 @@
 					</div>
 					<div class="online-body">
 						<div class="online-user" v-for="(u, index) in onlineUsersFiltered" :key="u.id" :data-user-id="u.id">
-							<i class="circle icon green"></i><span class="online-name"><span class="online-nick">{{u.nick}}</span><span class="online-self" v-if="String(u.id)===String(user.id)">(我)</span></span><span class="online-status" :class="statusClass(u.status)">{{statusText(u.status)}}</span><span class="online-actions" v-if="canInviteUser(u) || canSpectateUser(u) || (isAdmin && canManageId(u.id))"><button class="mini-btn invite" v-if="canInviteUser(u)" :class="{blocked: isInviteBlocked(u.id)}" :disabled="invitePendingOf(u.id) || inviteCooldownLeft(u.id) > 0" @click="inviteUser(u)">{{ invitePendingOf(u.id) ? '等待接受中...' : (inviteCooldownLeft(u.id) > 0 ? inviteCooldownLeft(u.id) + 's' : '邀请') }}</button><button class="mini-btn spectate" v-if="canSpectateUser(u)" @click="spectateUser(u)">观战</button><button class="mini-btn admin-mute" v-if="isAdmin && canManageId(u.id)" :class="{muted: mutedStateOf(u.id)}" @click="adminToggleMuteById(u.id)">{{ mutedStateOf(u.id) ? '解除禁言' : '禁言' }}</button><button class="mini-btn admin-ban" v-if="isAdmin && canManageId(u.id)" @click="adminBanById(u.id, u.nick)">封号</button></span>
+							<i class="circle icon green"></i><span class="online-name"><span class="online-nick" v-text="u.nick"></span><span class="online-self" v-if="String(u.id)===String(user.id)">(我)</span></span><span class="online-status" :class="statusClass(u.status)" v-text="statusText(u.status)"></span><span class="online-actions" v-if="canInviteUser(u) || canSpectateUser(u) || (isAdmin && canManageId(u.id))"><button class="mini-btn invite" v-if="canInviteUser(u)" :class="{blocked: isInviteBlocked(u.id)}" :disabled="invitePendingOf(u.id) || inviteCooldownLeft(u.id) > 0" @click="inviteUser(u)"><span v-text="invitePendingOf(u.id) ? '等待接受中...' : (inviteCooldownLeft(u.id) > 0 ? inviteCooldownLeft(u.id) + 's' : '邀请')"></span></button><button class="mini-btn spectate" v-if="canSpectateUser(u)" @click="spectateUser(u)">观战</button><button class="mini-btn admin-mute" v-if="isAdmin && canManageId(u.id)" :class="{muted: mutedStateOf(u.id)}" @click="adminToggleMuteById(u.id)" v-text="mutedStateOf(u.id) ? '解除禁言' : '禁言'"></button><button class="mini-btn admin-ban" v-if="isAdmin && canManageId(u.id)" @click="adminBanById(u.id, u.nick)">封号</button></span>
 						</div>
 <div v-if="onlineUsers.length === 0" class="no-online">暂无在线用户</div>
 						<div v-else-if="onlineUsersFiltered.length === 0" class="no-online">没有匹配的用户</div>
 					</div>
-					<div class="online-more" v-if="onlineUsersFiltered.length > 5">下拉查看全部（共 {{onlineUsersFiltered.length}} 人）</div>
+					<div class="online-more" v-if="onlineUsersFiltered.length > 5">下拉查看全部（共 <span v-text="onlineUsersFiltered.length"></span> 人）</div>
 				</div>
 				<!-- ====================== 公共大厅聊天框 ====================== -->
 				<!--核心：只有房间内才允许隐藏，大厅永远不隐藏-->
@@ -589,8 +601,8 @@
 					<div class="chat-middle" id="public-chat-body">
 						<div class="message-container">
 <div v-for="(msg, index) in publicMessages" :class="msg.type === 'notice' ? 'public-notice-line' : msg.position">
-								<p v-if="msg.type === 'notice'" class="public-notice-text">{{msg.content}}</p>
-								<p v-else>{{msg.time}} <span class="nickname-red">{{msg.senderNick}}</span>：{{msg.content}}</p>
+								<p v-if="msg.type === 'notice'" class="public-notice-text" v-text="msg.content"></p>
+								<p v-else><span v-text="msg.time"></span> <span class="nickname-red" v-text="msg.senderNick"></span>：<span v-text="msg.content"></span></p>
 							</div>
 						</div>
 					</div>
@@ -603,9 +615,7 @@
 						</div>
 					</div>
 				</div>
-<button class="public-chat-toggle-btn" @click="togglePublicChat" v-show="roomReady || adminViewOpen || publicChatFloating">
-					{{publicChatVisible ? '隐藏' : '显示'}}
-				</button>
+<button class="public-chat-toggle-btn" @click="togglePublicChat" v-show="roomReady || adminViewOpen || publicChatFloating" v-text="publicChatVisible ? '隐藏' : '显示'"></button>
 <!-- 复盘的棋子颜色改为进入复盘时用弹窗展示，此处不再常驻窗口 -->
 
 				<!-- 房间聊天框，添加 room-chat 类 -->
@@ -618,14 +628,14 @@
 							<div v-for="(message,index) in roomChatMessages" :class="showClass(message.position)">
 								<!-- 普通聊天消息：显示完整时间+红色昵称+内容 -->
 								<p v-if="message.type === 'chat'">
-									{{message.time}} <span class="nickname-red">{{message.senderNick}}</span>：{{message.content}}
+									<span v-text="message.time"></span> <span class="nickname-red" v-text="message.senderNick"></span>：<span v-text="message.content"></span>
 								</p>
 								<!-- 系统消息：保持原格式，不显示昵称和红色 -->
 								<p v-else>
 								  <span v-if="message.content.includes('网络空间并非法外之地')" style="color:#666">
-									<span style="color:red">系统提示：</span>{{message.content.replace('系统消息：','')}}
+									<span style="color:red">系统提示：</span><span v-text="message.content.replace('系统消息：','')"></span>
 								  </span>
-									<span v-else>{{message.content}}</span>
+									<span v-else v-text="message.content"></span>
 								</p>
 							</div>
 						</div>
